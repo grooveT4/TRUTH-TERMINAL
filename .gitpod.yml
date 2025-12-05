@@ -1,0 +1,62 @@
+image:
+  file: .gitpod.Dockerfile
+
+tasks:
+  - name: Setup Environment
+    init: |
+      # Install system dependencies
+      sudo apt-get update
+      sudo apt-get install -y wget curl git python3-pip python3-dev
+
+      # Install Python packages
+      pip3 install --upgrade pip
+      pip3 install jupyter notebook jupyterlab pandas numpy matplotlib scikit-learn seaborn gdown ngrok
+
+      # Download your Colab notebook
+      gdown 1JzVxXivt1rbqFHFAnnjyyX44W7RrOF0Q -O colab_notebook.ipynb
+
+      # Convert Colab notebook for local execution
+      python3 convert_colab.py colab_notebook.ipynb local_notebook.ipynb
+
+    command: |
+      echo "Environment setup complete!"
+      echo "Starting services..."
+
+  - name: Start Jupyter + ngrok
+    init: |
+      echo "Setting up ngrok tunnel..."
+      export NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+      echo "Token set: ${NGROK_AUTHTOKEN:0:10}..."
+    command: |
+      # Start Jupyter in background
+      jupyter notebook --ip=0.0.0.0 --port=8888 --no-browser --allow-root &
+      JUPYTER_PID=$!
+
+      # Wait for Jupyter to start
+      sleep 5
+
+      # Start ngrok tunnel for Jupyter
+      python3 start_ngrok.py 8888 &
+      NGROK_PID=$!
+
+      # Keep both processes running
+      echo "Jupyter PID: $JUPYTER_PID"
+      echo "ngrok PID: $NGROK_PID"
+      echo "Both services are running..."
+
+      # Wait for both processes
+      wait $JUPYTER_PID $NGROK_PID
+
+ports:
+  - port: 8888
+    onOpen: open-preview
+    visibility: public
+  - port: 4040
+    onOpen: open-browser
+    visibility: public
+
+vscode:
+  extensions:
+    - ms-toolsai.jupyter
+    - ms-python.python
+    - ritwickdey.LiveServer
